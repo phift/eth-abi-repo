@@ -14,12 +14,25 @@ def main():
     args = parser.parse_args()
 
     db = {"version" : args.version, "timestamp": int(t.timestamp()), "abis": []}
+    seen_abis = set()  # Track unique ABIs by their JSON string representation
+    duplicate_count = 0
 
     for root, _, files in os.walk(args.input_dir):
         for file in files:
             if file.endswith(".json"):
                 with open(os.path.join(root, file), 'r') as f:
-                    db["abis"].append(json.load(f))
+                    abi_data = json.load(f)
+                    # Convert ABI to string for comparison (normalize whitespace)
+                    abi_string = json.dumps(abi_data, sort_keys=True)
+                    
+                    if abi_string not in seen_abis:
+                        seen_abis.add(abi_string)
+                        db["abis"].append(abi_data)
+                    else:
+                        duplicate_count += 1
+                        print(f"Duplicate ABI found in {file}, skipping...")
+    
+    print(f"Deduplication complete: {duplicate_count} duplicate ABIs removed")
     
     os.makedirs(os.path.dirname(args.output), exist_ok=True)
     with open(args.output, 'w') as f:
